@@ -15,9 +15,11 @@
 // holding a license, and the run still exits 0.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
+  chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -26,7 +28,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, dirname } from "node:path"
+import { delimiter, join, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { bundleProBlocks } from "../scripts/build-pro.mjs"
 
@@ -211,5 +213,84 @@ test("with no pro/ at all the module is still written, so a free-core-only deplo
     const out = run(root, { SITE_BASE: BASE })
     assert.match(out, /pro not built/, out)
     assert.deepEqual(await readBlocks(root), {})
+  })
+})
+
+// --- `npm run build:pro`, which is how `deploy` actually reaches the script ---
+//
+// The test above runs scripts/build-pro.mjs directly, and a deploy never does. `deploy` runs
+// `npm run build:pro`, which used to put `npx --yes shadcn@latest build pro/registry.json -o
+// pro/dist &&` unconditionally in front of the script — and shadcn refuses a registry file that is
+// not there. Measured on a `git archive` of this tree (no pro/, no functions/_pro-blocks.js): it
+// printed "The path …/pro/registry.json does not exist." and exited 1, so the `&&` never reached
+// the branch above, the module was never written, and wrangler cannot bundle
+// functions/r/pro/[[path]].js without it. On the same tree all of `npm test` passed, this file's
+// free-core-only test included — it vouched for a deploy that stopped one step before the script
+// it tested.
+//
+// So these run the command package.json holds, the way npm runs it on POSIX (`sh -c`, from the
+// package root), with `npx` replaced by a stub on PATH that logs its arguments and exits with the
+// status asked for. No network and no shadcn install, and "was shadcn asked at all" becomes
+// observable.
+const PKG_SCRIPTS = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts ?? {}
+
+// `deploy` already assumes a POSIX shell (`SITE_BASE=… npm run …`), and so does build:pro.
+const posixOnly = { skip: process.platform === "win32" }
+
+function runBuildPro(root, { npxExit = 0 } = {}) {
+  const bin = join(root, ".stub-bin")
+  const log = join(root, ".npx-calls")
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "$*" >> "$NPX_LOG"\nexit "$NPX_EXIT"\n')
+  chmodSync(join(bin, "npx"), 0o755)
+  const r = spawnSync("sh", ["-c", PKG_SCRIPTS["build:pro"]], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      SITE_BASE: BASE,
+      // The stub first, then this node's own directory so `node scripts/build-pro.mjs` resolves
+      // even where it is not on the inherited PATH. That directory usually holds the real npx too,
+      // which is why the stub has to come before it.
+      PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+      NPX_LOG: log,
+      NPX_EXIT: String(npxExit),
+    },
+  })
+  return {
+    status: r.status,
+    out: `${r.stdout}${r.stderr}`,
+    npx: existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [],
+  }
+}
+
+test("build:pro with no pro/ skips shadcn and still writes the module the gate imports", posixOnly, async () => {
+  await withTree({ withPro: false }, async (root) => {
+    // Exit 1 is what the real shadcn does when pro/registry.json is absent (measured above).
+    const r = runBuildPro(root, { npxExit: 1 })
+    assert.equal(r.status, 0, `build:pro failed on a checkout with no pro/:\n${r.out}`)
+    assert.deepEqual(r.npx, [], "shadcn was asked to build a pro/registry.json that does not exist")
+    assert.match(r.out, /pro not built/, r.out)
+    assert.deepEqual(await readBlocks(root), {})
+  })
+})
+
+test("build:pro with pro/ present builds it with shadcn before bundling", posixOnly, async () => {
+  await withTree({}, async (root) => {
+    const r = runBuildPro(root)
+    assert.equal(r.status, 0, r.out)
+    assert.equal(r.npx.length, 1, `expected one shadcn build, saw: ${JSON.stringify(r.npx)}`)
+    assert.match(r.npx[0], /\bshadcn@\S+ build pro\/registry\.json\b/)
+    assert.ok((await readBlocks(root))["dashboard-overview"], r.out)
+  })
+})
+
+test("a failed shadcn build stops build:pro instead of bundling last time's pro/dist", posixOnly, async () => {
+  // The fixture's pro/dist stands in for the output of an earlier, successful build. Carrying on
+  // past a failure would ship those stale blocks under a green deploy.
+  await withTree({}, async (root) => {
+    const r = runBuildPro(root, { npxExit: 1 })
+    assert.notEqual(r.status, 0, r.out)
+    assert.equal(existsSync(join(root, "functions", "_pro-blocks.js")), false, r.out)
   })
 })

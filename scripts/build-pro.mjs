@@ -85,6 +85,9 @@ function main() {
 
   if (!existsSync(proRegPath) || !existsSync(distDir)) {
     // When the Pro set is absent, emit an empty module so a free-core-only deploy still works.
+    // That only holds because package.json's build:pro skips its `shadcn build` step on the same
+    // missing pro/registry.json — shadcn exits 1 on a registry file that is not there, which kept
+    // `deploy` from ever reaching this line. test/build-pro.test.mjs runs that command to pin it.
     writeFileSync(outPath, "export const PRO_BLOCKS = {}\n")
     console.log("INFO\tpro not built → functions/_pro-blocks.js = {}")
     return
