@@ -1641,6 +1641,44 @@ const PREVIEWS = {
       true
     )}${stop(false)}${stop(false)}</span>${loop}</span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">Tab stays inside</span></div>`
   })(),
+  "undo-redo": (() => {
+    // The component is a position on a line of states, so the picture is that line: the steps
+    // already taken as filled dots, the present as a ring, and the undone steps ahead of it as
+    // faint dots on a dashed stretch — the redo side, which the next edit throws away. Above it
+    // the two buttons, so the card reads as undo and redo from a thumbnail's distance; no other
+    // card on this page draws a timeline of states.
+    //
+    // Widths are 100% rather than 104px, for the reason ip-input gives above: .preview is a 104px
+    // border-box with 10px of padding and a 1px border, so the content box is 82px. The buttons
+    // are two 20px boxes and a 4px gap (44px); the line is dots of at most 7px between flex:1
+    // connectors, so nothing in here adds up past 82.
+    const arrow = (flip) =>
+      `<svg width="10" height="10" viewBox="0 0 24 24" style="display:block${
+        flip ? ";transform:scaleX(-1)" : ""
+      }"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    const button = (flip) =>
+      `<span style="display:flex;align-items:center;justify-content:center;width:20px;height:16px;box-sizing:border-box;border:1px solid var(--accent);border-radius:3px;background:var(--surface)">${arrow(
+        flip
+      )}</span>`
+    const dot = (kind) =>
+      kind === "present"
+        ? `<span style="flex:none;width:7px;height:7px;box-sizing:border-box;border:2px solid var(--accent);border-radius:50%;background:var(--surface)"></span>`
+        : `<span style="flex:none;width:5px;height:5px;border-radius:50%;background:var(--${
+            kind === "past" ? "accent" : "muted"
+          });opacity:${kind === "past" ? "1" : "0.35"}"></span>`
+    const link = (ahead) =>
+      `<span style="flex:1;min-width:0;height:0;border-top:1px ${ahead ? "dashed" : "solid"} var(--${
+        ahead ? "muted" : "accent"
+      });opacity:${ahead ? "0.5" : "1"}"></span>`
+    const line = `${dot("past")}${link(false)}${dot("past")}${link(false)}${dot("past")}${link(false)}${dot(
+      "present"
+    )}${link(true)}${dot("future")}${link(true)}${dot("future")}`
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;box-sizing:border-box"><span style="display:flex;justify-content:center;gap:4px">${button(
+      false
+    )}${button(
+      true
+    )}</span><span style="display:flex;align-items:center;width:100%;box-sizing:border-box">${line}</span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">⌘Z · ⇧⌘Z</span></div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
