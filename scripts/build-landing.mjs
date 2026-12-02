@@ -1598,6 +1598,28 @@ const PREVIEWS = {
     ).join("")
     return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;gap:2px;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="flex:1;min-width:0;font:8px ui-monospace,monospace;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums">10.0.0.0</span><span style="flex:none;font:8px ui-monospace,monospace;line-height:1;color:var(--accent);font-weight:600">/8</span></span><span style="display:flex;gap:1px;width:100%;box-sizing:border-box">${bar}</span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">16,777,216 addresses</span></div>`
   })(),
+  "semver-input": (() => {
+    // The component turns an operator into a half-open interval, so the picture is that interval:
+    // the caret in a box, and under it the span it expands to — a filled cap on the left because
+    // the lower bound is inclusive, and an open bracket on the right because the upper bound is
+    // not. That asymmetry is the one fact `^1.2.3` does not look like it contains, and it is a
+    // shape no other card on this page draws: the fields beside it (unit-input, number-range-input,
+    // ip-input) are all boxes and bars with matching ends.
+    //
+    // Widths are 100% rather than 104px, for the reason ip-input gives above: .preview is a 104px
+    // border-box with 10px of padding and a 1px border, so the content box is 82px. The only fixed
+    // widths here are the two 3px caps and the 1px rule between them, all inside a flex row whose
+    // middle is flex:1, so nothing adds up past 82.
+    const cap = (filled) =>
+      `<span style="flex:none;width:3px;height:9px;border-radius:1px;background:var(--accent);opacity:${
+        filled ? "1" : "0.35"
+      }"></span>`
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--accent);font-weight:600">^</span><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums">1.2.3</span></span><span style="display:flex;align-items:center;width:100%;box-sizing:border-box">${cap(
+      true
+    )}<span style="flex:1;min-width:0;height:1px;background:var(--muted);opacity:0.5"></span>${cap(
+      false
+    )}</span><span style="display:flex;justify-content:space-between;width:100%;box-sizing:border-box;font:6px ui-monospace,monospace;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums"><span>&ge;1.2.3</span><span>&lt;2.0.0</span></span></div>`
+  })(),
   "focus-trap": (() => {
     // Containment is the component, so the picture is a boundary: a dashed page with a solid box
     // inside it, three tab stops in the box with the first one lit, and an arrow leaving the last
