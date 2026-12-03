@@ -1679,6 +1679,19 @@ const PREVIEWS = {
       true
     )}</span><span style="display:flex;align-items:center;width:100%;box-sizing:border-box">${line}</span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">⌘Z · ⇧⌘Z</span></div>`
   })(),
+  "url-input": (() => {
+    // The component is the difference between what was typed and what is posted, so the picture is
+    // that difference: a bare host in the box, and under it the URL the field stands behind with
+    // the parts it supplied — the scheme in front and the slash behind — in the accent colour.
+    // `https://` is also the one string that reads as "a URL" from a thumbnail's distance, which
+    // the rows of labelled boxes beside it (ip-input, semver-input, name-input) do not.
+    //
+    // Widths are 100% rather than 104px, for the reason ip-input gives above: .preview is a 104px
+    // border-box with 10px of padding and a 1px border, so the content box is 82px. The longest
+    // line is "https://shop.io/" at 7px monospace, 16 characters of about 4.2px each (67px), and
+    // nothing in here carries a pixel width at all.
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink)">shop.io</span></span><span style="display:flex;justify-content:center;width:100%;box-sizing:border-box;font:7px ui-monospace,monospace;line-height:1;white-space:nowrap"><span style="color:var(--accent);font-weight:600">https://</span><span style="color:var(--ink)">shop.io</span><span style="color:var(--accent);font-weight:600">/</span></span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">https assumed</span></div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
