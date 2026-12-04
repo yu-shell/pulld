@@ -1692,6 +1692,17 @@ const PREVIEWS = {
     // nothing in here carries a pixel width at all.
     return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink)">shop.io</span></span><span style="display:flex;justify-content:center;width:100%;box-sizing:border-box;font:7px ui-monospace,monospace;line-height:1;white-space:nowrap"><span style="color:var(--accent);font-weight:600">https://</span><span style="color:var(--ink)">shop.io</span><span style="color:var(--accent);font-weight:600">/</span></span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">https assumed</span></div>`
   })(),
+  "email-input": (() => {
+    // The component's most visible move is the offer it makes beside a slip, so the picture is that
+    // offer: a typed address with the misspelt provider, and under it the corrected domain in the
+    // accent colour as the button the field shows. The @ is what reads as "email" from a
+    // thumbnail's distance, and it sits in both lines.
+    //
+    // Widths are 100% rather than 104px, for the reason ip-input gives above: the content box is
+    // 82px. The longest line is "taro@gmial.com" at 8px monospace, 14 characters of about 4.8px
+    // each (67px) plus 6px of padding and 2px of border, and nothing in here carries a pixel width.
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink);white-space:nowrap">taro@gm<span style="text-decoration:underline wavy var(--muted)">ia</span>l.com</span></span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">did you mean</span><span style="display:flex;justify-content:center;width:100%;box-sizing:border-box"><span style="font:7px ui-monospace,monospace;line-height:1;white-space:nowrap;padding:2px 4px;border:1px solid var(--line);border-radius:3px;background:var(--surface)"><span style="color:var(--ink)">taro@</span><span style="color:var(--accent);font-weight:600">gmail.com</span></span></span></div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
