@@ -64,13 +64,13 @@ test("ingest: empty-content document indexes nothing and deletes nothing (delete
   assert.deepEqual(deleted, []) // removing a document must not be a side effect of empty ingest
 })
 
-test("ingest: same id twice in one request never prunes a chunk written by the other copy", async () => {
+test("ingest: same id twice in one request — the last copy is the document, the earlier one leaves nothing", async () => {
   const long = "lorem ipsum ".repeat(300) // 5 chunks
   const short = "alpha beta gamma" // 1 chunk
   const nLong = chunkCount(long)
   assert.ok(nLong > 1)
 
-  const { env, upserted, deleted } = fakeEnv()
+  const { env, upserted, texts, deleted } = fakeEnv()
   await onRequestPost({
     request: request([
       { id: "doc-1", content: long },
@@ -79,10 +79,51 @@ test("ingest: same id twice in one request never prunes a chunk written by the o
     env,
   })
 
-  // Union of both copies' chunks (0..nLong-1) is written; none of them may appear in the prune set,
-  // even though the short copy marks 1..MAX-1 as its stale tail.
-  const wrote = new Set(upserted)
-  assert.deepEqual(wrote, new Set(range(0, nLong)))
-  for (const id of deleted) assert.ok(!wrote.has(id), `must not prune a written id: ${id}`)
+  // Only the short copy is written, once, and the long copy's chunks 1..nLong-1 are pruned along
+  // with the rest of the tail. Writing the union instead left the replaced version's tail in the
+  // index, matching queries for content the request itself had overwritten.
+  assert.deepEqual(upserted, range(0, 1))
+  assert.equal(texts.get(vecId(PROJECT, "doc-1", 0)), short)
+  for (const id of deleted) assert.ok(!upserted.includes(id), `must not prune a written id: ${id}`)
+  assert.deepEqual(new Set(deleted), new Set(range(1, MAX_CHUNKS_PER_DOC)))
+})
+
+test("ingest: same id twice in one request — a longer last copy replaces a shorter earlier one", async () => {
+  const short = "alpha beta gamma"
+  const long = "lorem ipsum ".repeat(300)
+  const nLong = chunkCount(long)
+
+  const { env, upserted, texts, deleted } = fakeEnv()
+  const res = await onRequestPost({
+    request: request([
+      { id: "doc-1", content: short },
+      { id: "doc-1", content: long },
+    ]),
+    env,
+  })
+
+  assert.equal((await res.json()).indexed_chunks, nLong)
+  assert.deepEqual(upserted, range(0, nLong)) // each id once: no duplicate in the upsert batch
+  assert.ok(!String(texts.get(vecId(PROJECT, "doc-1", 0))).includes("alpha"))
   assert.deepEqual(new Set(deleted), new Set(range(nLong, MAX_CHUNKS_PER_DOC)))
+})
+
+test("ingest: a later copy with no text does not erase an earlier copy of the same id", async () => {
+  const { env, upserted, texts, deleted } = fakeEnv()
+  const res = await onRequestPost({
+    request: request([
+      { id: "doc-1", content: "alpha beta gamma" },
+      { id: "doc-1", content: "" },
+    ]),
+    env,
+  })
+
+  // Removing a document is the delete endpoint's job: the empty copy is skipped, as any empty
+  // entry is, and the copy with text is what gets indexed.
+  const b = await res.json()
+  assert.equal(b.indexed_docs, 1)
+  assert.equal(b.skipped_docs, 1)
+  assert.deepEqual(upserted, range(0, 1))
+  assert.equal(texts.get(vecId(PROJECT, "doc-1", 0)), "alpha beta gamma")
+  assert.deepEqual(new Set(deleted), new Set(range(1, MAX_CHUNKS_PER_DOC)))
 })

@@ -3,9 +3,9 @@
 // count tests drive the real onRequestPost against one fake instead of two drifting copies.
 //
 // Fakes the three bindings ingest touches: D1 (project lookup + usage bump), Workers AI
-// (embeddings) and Vectorize (upsert/deleteByIds). Records the vector ids upserted and deleted, and
-// the amount passed to the monthly `docs` usage bump, so both contracts can be asserted without a
-// real index.
+// (embeddings) and Vectorize (upsert/deleteByIds). Records the vector ids upserted and deleted,
+// the text each upserted id carries, and the amount passed to the monthly `docs` usage bump, so
+// both contracts can be asserted without a real index.
 
 export const PROJECT = "prj_test"
 
@@ -14,6 +14,9 @@ export const PROJECT = "prj_test"
 // invisible to the tests that aren't about it. Override them to drive the quota path.
 export function fakeEnv({ docLimit = 5000, docsUsed = 1 } = {}) {
   const upserted = []
+  // The text each upserted vector carried, by id, last write winning — what the index would hold.
+  // `upserted` alone shows which ids were written, not which version of a document they came from.
+  const texts = new Map()
   const deleted = []
   // Amounts added to the month's `docs` counter, in call order (bumpUsage binds `by` twice: once
   // for the INSERT and once for the ON CONFLICT increment).
@@ -41,12 +44,13 @@ export function fakeEnv({ docLimit = 5000, docsUsed = 1 } = {}) {
   const VEC = {
     async upsert(vectors) {
       upserted.push(...vectors.map((v) => v.id))
+      for (const v of vectors) texts.set(v.id, v.metadata?.text)
     },
     async deleteByIds(ids) {
       deleted.push(...ids)
     },
   }
-  return { env: { DB, AI, VEC }, upserted, deleted, docBumps }
+  return { env: { DB, AI, VEC }, upserted, texts, deleted, docBumps }
 }
 
 export function request(documents, adminKey = "ak_test") {
