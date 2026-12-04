@@ -99,6 +99,7 @@ Rules:
   each with its own `id` and a `url` pointing at that section, which also makes the result the
   command palette navigates to land where the answer is.
 - `id` is your stable key. **Re-sending the same `id` overwrites** that document — that is how you update it.
+  Within one request too: if an `id` appears more than once, the last copy with text is the one indexed.
 - `url` is where a result points (the command palette navigates there on select).
 - `content` is the text searched over; `title` becomes the result label.
 - A document with no `id`, or with no text in `title` + `content`, is **skipped** and reported in

@@ -77,14 +77,32 @@ export async function onRequestPost(context) {
   // per-request cap costs the caller a retry, the per-document cap costs them content they believe
   // is searchable.
   const truncatedIds = new Set()
-  let skipped = 0
-  for (const d of docs) {
+  // The same id sent twice in one request is one document, and the copy sent last is that
+  // document. Both copies used to be chunked and upserted together, and the overlap was only
+  // guarded against pruning: a 6-chunk version followed by a 1-chunk one wrote chunk 0 twice (in
+  // one upsert batch, with no defined winner) and chunks 1..5 from the copy the request had just
+  // replaced. Those five kept matching queries for content the caller had overwritten — the
+  // documented "re-sending the same id overwrites that document", broken inside a single request.
+  //
+  // So only the last copy of each id that would actually be indexed is kept. A later copy that
+  // indexes nothing (no text) does not supersede an earlier one with text: it is skipped and
+  // counted as skipped, as it always was, because removing a document is the delete endpoint's
+  // job and not a side effect of an empty entry.
+  const prepared = docs.map((d) => {
     const id = String(d?.id ?? "").slice(0, 200)
+    return { d, id, whole: id ? chunk(`${d.title ?? ""}\n${d.content ?? ""}`) : [] }
+  })
+  const lastCopy = new Map()
+  prepared.forEach(({ id, whole }, i) => {
+    if (whole.length) lastCopy.set(id, i)
+  })
+  let skipped = 0
+  for (const [i, { d, id, whole }] of prepared.entries()) {
     if (!id) {
       skipped++
       continue
     }
-    const whole = chunk(`${d.title ?? ""}\n${d.content ?? ""}`)
+    if (whole.length && lastCopy.get(id) !== i) continue // superseded later in this request
     const parts = whole.slice(0, MAX_CHUNKS_PER_DOC)
     if (whole.length > parts.length) truncatedIds.add(id)
     // A doc can shrink on re-index. Upserting only overwrites chunks 0..N-1; any higher-index
@@ -190,7 +208,8 @@ export async function onRequestPost(context) {
   }
 
   // Prune orphaned tail chunks left by previous, longer versions of these docs. Never delete a
-  // vector we just wrote — guards against the same id appearing twice in one request. Best-effort:
+  // vector we just wrote — only one copy of an id is written now (see `lastCopy` above), so this is
+  // a backstop that keeps a future change to that rule from pruning fresh content. Best-effort:
   // the new content is already indexed, so a prune hiccup degrades to a few stale chunks (which the
   // next re-index or an explicit delete clears), not a failed update.
   const upserted = new Set(vectors.map((v) => v.id))
