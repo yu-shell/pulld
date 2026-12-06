@@ -3,6 +3,33 @@
 Notable changes to pulld components. Updates apply to new installs; the shadcn CLI
 copies code into your project, so existing installs are never changed automatically.
 
+## 2026-12-06 — quality sweep
+
+- fix(number-range-input): a `value` or `defaultValue` handed to a `decimalSeparator=","` field was
+  written back as `String(n)`, with a dot — so `1.5` showed as `"1.5"` and the field's own parser
+  refused it ("Enter a number."), and `1.234` showed as `"1.234"` and was read back as 1234. Numbers
+  written into the boxes, and the allowed bound quoted in an error ("Enter 0,5 or more."), now use
+  the field's separator. Tests pin all three.
+
+- fix(media-scrubber): on an RTL page the pointer and the arrow keys already read the track from the
+  right, but the fills and the thumb were drawn from the physical left — a press a quarter in from
+  the right edge seeked to 25% and painted the playhead a quarter in from the left. Both fills are
+  anchored to the inline start and the thumb is placed with `inset-inline-start`; LTR renders
+  exactly as before. The description's "focus ring on the thumb" is corrected to the bar, which is
+  where the code has always drawn it.
+
+- fix(split-button): a menu whose `actions` emptied while it was open kept `open` true behind the
+  vanished panel — `onOpenChange(false)` never fired, and the next non-empty list reopened the menu
+  unasked and pulled focus into its first item. It now closes like a menu whose arrow is disabled.
+
+- fix(repeatable-fields): the focus fallback searched the whole row for a field, and the row also
+  holds the remove button, which the selector matches — so a row with no available field sent focus
+  to the button that deletes it instead of to the row. The search is now scoped to the caller's
+  fields.
+
+- fix(stat-card): add `text-card-foreground` beside `bg-card`, as shadcn's card and the rest of this
+  catalog do, so the value follows a theme whose card foreground differs from the page's.
+
 ## 2026-11-22 — quality sweep
 
 - fix(column-resizer): in `preview: "live"` the drag guide was shown without ever being positioned.
