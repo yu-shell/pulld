@@ -369,6 +369,14 @@ export function SplitButton({
     if (menuOpen && (disabled || menuDisabled)) closeMenu(false)
   }, [menuOpen, disabled, menuDisabled, closeMenu])
 
+  // The same for a list that empties under an open menu. The panel and the arrow both disappear with
+  // the last item, but `open` would stay true behind them: the caller is never told the menu closed,
+  // and the next time `actions` is non-empty the menu reappears on its own and pulls focus into its
+  // first item, in the middle of whatever the person was doing.
+  React.useEffect(() => {
+    if (open && !hasMenu) closeMenu(false)
+  }, [open, hasMenu, closeMenu])
+
   // The menu is given as a prop, so it can shrink underneath an open menu — a filter, a permission
   // check, a refetch. Without this the active position points past the end and the focus effect
   // asks a ref that holds nothing.

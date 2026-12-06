@@ -673,6 +673,21 @@ test("the active position is clamped when the list shrinks under an open menu", 
   assert.equal(ui.focusCalls(ui.items()[1]).length, 1)
 })
 
+test("a list that empties under an open menu closes it, so it does not reopen when items return", () => {
+  // The panel vanishes with the last item either way. What is at stake is `open` left true behind
+  // it: the caller never hears the menu closed, and the next non-empty list brings the menu back
+  // unasked, with focus pulled into its first item.
+  const seen = []
+  const ui = mount({ onOpenChange: (open) => seen.push(open) }).open()
+  assert.deepEqual(seen, [true])
+  ui.instance.update({ label: "Save", actions: [], onOpenChange: (open) => seen.push(open) })
+  assert.equal(ui.menu(), undefined)
+  assert.deepEqual(seen, [true, false], "the caller was not told the menu closed")
+  ui.instance.update({ label: "Save", actions: ACTIONS(), onOpenChange: (open) => seen.push(open) })
+  assert.equal(ui.menu(), undefined, "the menu reopened without anyone pressing anything")
+  assert.equal(ui.trigger().props["aria-expanded"], false)
+})
+
 test("the open menu follows the list it was given", () => {
   const ui = mount().open()
   assert.deepEqual(ui.labels(), ["Save as draft", "Save and close", "Save a copy"])
