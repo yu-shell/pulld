@@ -938,6 +938,25 @@ test("a right-to-left track seeks the other way", () => {
   assert.equal(ui.media.seeks.at(-1), 15)
 })
 
+test("the fills and the thumb are drawn from the inline start, so RTL paints where it seeks", () => {
+  // The pointer already reads an RTL track from the right. Drawn with physical `left`, the playhead
+  // a press put a quarter in from the right edge would be painted a quarter in from the left.
+  const ui = mount({ mediaInit: { duration: 100, currentTime: 25, seekable: [[0, 100]] } }, { direction: "rtl" })
+  const nodes = walk(ui.instance.tree)
+  const fills = nodes.filter((n) => typeof n.props?.style?.width === "string")
+  assert.ok(fills.length >= 2)
+  for (const fill of fills) {
+    assert.match(fill.props.className, /\bstart-0\b/)
+    assert.doesNotMatch(fill.props.className, /\bleft-0\b/)
+  }
+  const thumb = nodes.find((n) => n.props?.style && "insetInlineStart" in n.props.style)
+  assert.ok(thumb, "the thumb is positioned by a logical offset")
+  assert.equal(thumb.props.style.left, undefined)
+  assert.match(thumb.props.style.insetInlineStart, /^calc\(25% - /)
+  // A physical translate would centre it in LTR and throw it a whole width off in RTL.
+  assert.doesNotMatch(thumb.props.className, /-translate-x-1\/2/)
+})
+
 test("the keyboard mirrors on a right-to-left track too", () => {
   const ui = mount({ mediaInit: { duration: 300, currentTime: 60, seekable: [[0, 300]] } }, { direction: "rtl" })
   ui.sliderProps().onKeyDown({ key: "ArrowLeft", preventDefault() {}, currentTarget: {} })

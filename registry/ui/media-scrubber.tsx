@@ -916,13 +916,17 @@ export function MediaScrubber({
             "ring-ring ring-offset-2 ring-offset-background group-focus-visible:ring-2"
           )}
         >
+          {/* Both fills, and the thumb below, are anchored to the inline start rather than to the
+              left. The pointer and the arrow keys already read the track right-to-left on an RTL
+              page (see timeFromPointer); drawn from the left, a press a quarter in from the right
+              edge would seek to a quarter through and paint the playhead at the opposite end. */}
           <div
-            className="absolute inset-y-0 left-0 bg-muted-foreground/40 transition-[width] duration-200 ease-out"
+            className="absolute inset-y-0 start-0 bg-muted-foreground/40 transition-[width] duration-200 ease-out"
             style={{ width: `${bufferedProgress * 100}%` }}
           />
           <div
             className={cn(
-              "absolute inset-y-0 left-0 rounded-full bg-primary",
+              "absolute inset-y-0 start-0 rounded-full bg-primary",
               // Only the untouched bar animates its width. During a drag the width *is* the pointer
               // position, and a transition on it adds a lag the user reads as the control sticking.
               !dragging && "transition-[width] duration-100 ease-out"
@@ -933,14 +937,17 @@ export function MediaScrubber({
         <div
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-sm",
+            "pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-sm",
             "transition-[opacity,scale]",
             dragging ? "scale-110" : "scale-100",
             // Hidden until there is a position to point at, so an unloaded clip shows a plain bar
             // instead of a thumb parked at zero that cannot be moved.
             hasDuration ? "opacity-100" : "opacity-0"
           )}
-          style={{ left: `${progress * 100}%` }}
+          // Centred on the position by subtracting half its own 14px width (size-3.5) from the
+          // logical offset. A `-translate-x-1/2` would centre it in LTR and push it a whole width
+          // off in RTL, because a translate is physical and the offset here is not.
+          style={{ insetInlineStart: `calc(${progress * 100}% - 0.4375rem)` }}
         />
       </div>
       {withTimes ? (
