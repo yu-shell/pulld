@@ -395,7 +395,11 @@ export function RepeatableFields<T>({
     // The row's own first field, else the row itself — which is why the row carries tabIndex={-1}.
     // A row whose fields are all disabled, or which renders no field at all, still has somewhere for
     // focus to land, and landing on the row announces which row it is.
-    const field = node.querySelector?.(REPEATABLE_FIELD_SELECTOR) as HTMLElement | null
+    // Searched in the caller's fields only — the row's first child — and not in the whole row. The
+    // row also holds the remove button, which the selector matches, so asked of the whole row a row
+    // with no available field answers with the button that deletes it rather than with the row.
+    const fields = (node.firstElementChild ?? node) as HTMLElement
+    const field = fields.querySelector?.(REPEATABLE_FIELD_SELECTOR) as HTMLElement | null
     ;(field ?? node).focus?.()
   }, [pendingFocus, total])
 

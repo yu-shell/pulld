@@ -263,6 +263,41 @@ test("removing asks the row that moved up for focus, so focus is not dropped to 
   )
 })
 
+test("a row with no available field takes focus itself, not the remove button inside it", () => {
+  // The selector matches a button, and the row holds its own remove button after the fields. Asked
+  // of the whole row, a row whose fields are all disabled — or which renders none — answers with
+  // the button that deletes it, the one place the fallback comment says focus must not land.
+  const set = mount({ defaultValue: rows("A", "B") })
+  const calls = []
+  const removeButton = { focus: () => calls.push("remove button") }
+  const row = groups(set.tree)[0].props.ref.current
+  row.querySelector = () => removeButton
+  row.firstElementChild = { querySelector: () => null }
+
+  press(named(set.tree, "Remove variable 2 of 2"))
+  set.rerender()
+
+  assert.deepEqual(calls, [], "focus landed on the remove button")
+  assert.ok(
+    row.calls.some((call) => call.name === "focus"),
+    "the row itself should be the fallback target"
+  )
+})
+
+test("a row's first available field is found among the caller's fields", () => {
+  const set = mount({ defaultValue: rows("A", "B") })
+  const calls = []
+  const field = { focus: () => calls.push("field") }
+  const row = groups(set.tree)[0].props.ref.current
+  row.firstElementChild = { querySelector: () => field }
+
+  press(named(set.tree, "Remove variable 2 of 2"))
+  set.rerender()
+
+  assert.deepEqual(calls, ["field"])
+  assert.ok(!row.calls.some((call) => call.name === "focus"), "the row took focus over its field")
+})
+
 test("removing the only row asks the add button for focus, the one control still on screen", () => {
   const set = mount({ defaultValue: rows("A") })
   press(named(set.tree, "Remove variable 1 of 1"))
