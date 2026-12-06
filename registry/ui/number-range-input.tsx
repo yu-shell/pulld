@@ -256,8 +256,14 @@ export function summarise(
 }
 
 /** The sentence for one issue. */
-function describe(issue: RangeIssue, messages: NumberRangeMessages): string {
-  const allowed = issue.allowed === undefined ? "" : String(issue.allowed)
+function describe(
+  issue: RangeIssue,
+  messages: NumberRangeMessages,
+  decimalSeparator: "." | "," = "."
+): string {
+  // In the separator the person is typing with, so "Enter 0,5 or more" asks for something the
+  // field will accept rather than for the `0.5` it would refuse.
+  const allowed = issue.allowed === undefined ? "" : textFor(issue.allowed, decimalSeparator)
   switch (issue.code) {
     case "not-a-number":
       return messages.notANumber
@@ -287,9 +293,18 @@ function sameText(a: NumberRangeText, b: NumberRangeText) {
   return a.min === b.min && a.max === b.max
 }
 
-/** The text a `NumberRange` prop would be written as, used only when it replaces what was typed. */
-function textFor(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : String(value)
+/**
+ * The text a `NumberRange` prop would be written as, used only when it replaces what was typed.
+ *
+ * Written with the field's own decimal separator. `String(1.5)` is `"1.5"`, and in a comma field
+ * `parseBound` refuses that as not a number — or, worse, reads `"1.234"` as one thousand two hundred
+ * and thirty-four. A `value` or `defaultValue` written back with a dot is then judged by the field
+ * that was handed it as either an error or a different number.
+ */
+function textFor(value: number | null | undefined, decimalSeparator: "." | "," = "."): string {
+  if (value === null || value === undefined) return ""
+  const text = String(value)
+  return decimalSeparator === "," ? text.replace(".", ",") : text
 }
 
 type InputProps = Omit<
@@ -462,7 +477,7 @@ export function NumberRangeInput({
 
   const seed = value ?? defaultValue
   const seedText: NumberRangeText = seed
-    ? { min: textFor(seed.min), max: textFor(seed.max) }
+    ? { min: textFor(seed.min, decimalSeparator), max: textFor(seed.max, decimalSeparator) }
     : EMPTY
 
   const [text, setText] = React.useState<NumberRangeText>(seedText)
@@ -523,7 +538,7 @@ export function NumberRangeInput({
         const says = parsed === null || Number.isNaN(parsed) ? null : parsed
         if (says !== incoming[side]) {
           next = next === previous ? { ...previous } : next
-          next[side] = textFor(incoming[side])
+          next[side] = textFor(incoming[side], decimalSeparator)
         }
       }
       return next
@@ -621,7 +636,11 @@ export function NumberRangeInput({
     // and which is *still* wrong needs to say both, or the reader is left wondering why the
     // number they typed is in the other box.
     swapped ? messages.swapped : "",
-    issue ? describe(issue, messages) : pending ? "" : summarise(settled.text, messages),
+    issue
+      ? describe(issue, messages, decimalSeparator)
+      : pending
+        ? ""
+        : summarise(settled.text, messages),
   ]
     .filter(Boolean)
     .join(" ")

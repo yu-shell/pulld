@@ -725,6 +725,33 @@ test("a caller's own aria-describedby is kept alongside the status", () => {
   field.unmount()
 })
 
+test("a value handed to a comma field is written with a comma, so the field reads back the same number", async () => {
+  // String(1.5) is "1.5", which this field refuses as not a number, and String(1.234) is "1.234",
+  // which it reads as 1234. Either way the field disagrees with the value it was given.
+  const field = show({ decimalSeparator: ",", defaultValue: { min: 1.234, max: 2.5 } })
+  assert.deepEqual(field.text(), { min: "1,234", max: "2,5" })
+  const { min, max } = field.read()
+  assert.equal(min.props["aria-invalid"], undefined)
+  assert.equal(max.props["aria-invalid"], undefined)
+  assert.equal(field.read().said, "1,234 to 2,5")
+  field.unmount()
+})
+
+test("a controlled value arriving in a comma field is written with a comma too", async () => {
+  const field = show({ decimalSeparator: ",", value: { min: null, max: null } })
+  field.update({ value: { min: 2.5, max: 10 } })
+  assert.deepEqual(field.text(), { min: "2,5", max: "10" })
+  field.unmount()
+})
+
+test("an allowed bound in an error is written with the field's own separator", async () => {
+  const field = show({ decimalSeparator: ",", bounds: { min: 0.5 } })
+  field.type("min", "0,25")
+  await field.settle()
+  assert.equal(field.read().said, "Enter 0,5 or more.")
+  field.unmount()
+})
+
 test("the separator used for parsing is the one the field was given", async () => {
   const field = show({ decimalSeparator: "," })
   field.type("min", "1.234,5")
