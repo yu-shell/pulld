@@ -24,7 +24,7 @@ export function StatCard({
 
   return (
     <div
-      className={cn("rounded-lg border bg-card p-4", className)}
+      className={cn("rounded-lg border bg-card p-4 text-card-foreground", className)}
       {...props}
     >
       <p className="text-sm text-muted-foreground">{label}</p>
