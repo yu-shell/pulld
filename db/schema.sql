@@ -100,9 +100,13 @@ CREATE TABLE IF NOT EXISTS search_usage (
   PRIMARY KEY (project, month)
 );
 
--- Short-window burst rate limiting for the public search query_key. One row per (key, bucket),
--- where key = "<project>:<ip>" and bucket = floor(epoch_seconds / window). Stale buckets are
--- pruned opportunistically by the query path.
+-- Short-window burst rate limiting (rateLimited in functions/api/search/_lib.js). One row per
+-- (key, bucket), where bucket = floor(epoch_seconds / window) and the key says who is bounded:
+--   "<project id>:<ip>"  /api/search/query, per project and caller, against a quota runaway
+--   "acct:<ip>"          /api/search/account, per caller before any credential is known — the
+--                        only ceiling on anonymous license-key guessing at the endpoint that
+--                        answers with admin_key, so it runs on a much tighter limit
+-- Stale buckets are pruned opportunistically inside rateLimited, i.e. by both endpoints.
 CREATE TABLE IF NOT EXISTS rate_limits (
   k TEXT NOT NULL,
   bucket INTEGER NOT NULL,
