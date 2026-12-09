@@ -7,11 +7,21 @@
 // the text each upserted id carries, and the amount passed to the monthly `docs` usage bump, so
 // both contracts can be asserted without a real index.
 
+import { MAX_VECTOR_ID_BYTES } from "../functions/api/search/_lib.js"
+
 export const PROJECT = "prj_test"
 
 // `docLimit` is the project's monthly doc quota and `docsUsed` the running `docs` total the usage
 // table reports; the defaults keep a normal request far under the limit, so quota enforcement is
 // invisible to the tests that aren't about it. Override them to drive the quota path.
+// Vectorize refuses a vector id over MAX_VECTOR_ID_BYTES, and refuses the whole call that carries
+// it. A fake that accepted any id is why an over-length document id could reach the index in a
+// test and pass: the limit has to live here for a handler that ignores it to fail.
+export function refuseOverlongIds(ids) {
+  const over = ids.filter((id) => new TextEncoder().encode(id).length > MAX_VECTOR_ID_BYTES)
+  if (over.length) throw new Error(`vector id too long: ${over[0]}`)
+}
+
 export function fakeEnv({ docLimit = 5000, docsUsed = 1 } = {}) {
   const upserted = []
   // The text each upserted vector carried, by id, last write winning — what the index would hold.
@@ -43,10 +53,12 @@ export function fakeEnv({ docLimit = 5000, docsUsed = 1 } = {}) {
   const AI = { run: async (_model, { text }) => ({ data: text.map(() => [0.1, 0.2, 0.3]) }) }
   const VEC = {
     async upsert(vectors) {
+      refuseOverlongIds(vectors.map((v) => v.id))
       upserted.push(...vectors.map((v) => v.id))
       for (const v of vectors) texts.set(v.id, v.metadata?.text)
     },
     async deleteByIds(ids) {
+      refuseOverlongIds(ids)
       deleted.push(...ids)
     },
   }

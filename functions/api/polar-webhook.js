@@ -131,6 +131,12 @@ function genKey() {
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("")
 }
 
+// A search project's id. Its length is not cosmetic: the id is the prefix of every Vectorize vector
+// id the project writes, so it sets how long a customer's document ids may be (maxDocIdBytes in
+// api/search/_lib.js). Exported so test/search-guide-limits.test.mjs measures the guide's quoted
+// budget against an id made here rather than against a copy of this format.
+export const newProjectId = () => "prj_" + genKey().slice(0, 12)
+
 // Polar product ids that map to pulld Search. Set POLAR_SEARCH_PRODUCT_IDS (comma-separated) once
 // the product exists; until then provisioning is skipped and the product id is logged.
 function idSet(value) {
@@ -259,7 +265,7 @@ export async function onRequestPost(context) {
         return new Response("license key not ready", { status: 503 })
       }
       if (isSearch) {
-        const projId = "prj_" + genKey().slice(0, 12)
+        const projId = newProjectId()
         await env.DB.prepare(
           "INSERT INTO search_projects (id, admin_key, query_key, email, ls_license, ls_subscription, plan, q_limit, doc_limit, created, active) " +
             "VALUES (?, ?, ?, ?, ?, ?, 'pro', ?, ?, ?, 1) " +

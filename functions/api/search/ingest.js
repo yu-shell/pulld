@@ -11,6 +11,8 @@ import {
   usageThisMonth,
   MAX_CHUNKS_PER_DOC,
   vecId,
+  docIdFits,
+  maxDocIdBytes,
 } from "./_lib.js"
 
 // The two per-request caps a caller can hit (the per-document one is MAX_CHUNKS_PER_DOC, in
@@ -96,6 +98,31 @@ export async function onRequestPost(context) {
   prepared.forEach(({ id, whole }, i) => {
     if (whole.length) lastCopy.set(id, i)
   })
+
+  // An id too long to fit inside a Vectorize vector id (see maxDocIdBytes in _lib.js) cannot be
+  // stored, and sending it would fail the one upsert that carries every document in this request.
+  // Refused whole and up front, the way too_many_chunks is — before embedding or charging anything
+  // — with the offending ids named, so the caller learns which mapping to shorten instead of
+  // retrying a 502. Only ids that would be written are checked: an entry with no text is skipped
+  // whatever its id, as it always was.
+  const tooLong = new Set()
+  for (const { id, whole } of prepared) {
+    if (whole.length && !docIdFits(project.id, id)) tooLong.add(id)
+  }
+  if (tooLong.size) {
+    const max = maxDocIdBytes(project.id)
+    return j(
+      {
+        error: "id_too_long",
+        message:
+          `Document ids must be at most ${max} bytes (UTF-8). Nothing in this request was ` +
+          `indexed; shorten the ids listed in \`ids\` (a hash of a long path works) and resend.`,
+        max_id_bytes: max,
+        ids: [...tooLong].slice(0, MAX_REPORTED_IDS),
+      },
+      400
+    )
+  }
   let skipped = 0
   for (const [i, { d, id, whole }] of prepared.entries()) {
     if (!id) {

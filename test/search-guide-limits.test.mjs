@@ -21,7 +21,13 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 
-import { RL_LIMIT, RL_WINDOW, MAX_CHUNKS_PER_DOC, chunk } from "../functions/api/search/_lib.js"
+import {
+  RL_LIMIT,
+  RL_WINDOW,
+  MAX_CHUNKS_PER_DOC,
+  chunk,
+  maxDocIdBytes,
+} from "../functions/api/search/_lib.js"
 import { clampLimit, DEFAULT_LIMIT } from "../functions/api/search/query.js"
 import {
   onRequestPost,
@@ -30,7 +36,7 @@ import {
   MAX_REPORTED_IDS,
 } from "../functions/api/search/ingest.js"
 import { MAX_IDS_PER_REQUEST } from "../functions/api/search/delete.js"
-import { PRO_Q_LIMIT, PRO_DOC_LIMIT } from "../functions/api/polar-webhook.js"
+import { PRO_Q_LIMIT, PRO_DOC_LIMIT, newProjectId } from "../functions/api/polar-webhook.js"
 import { fakeEnv, request } from "./_ingest-env.mjs"
 
 const GUIDE_RAW = readFileSync(
@@ -145,6 +151,17 @@ test("the guide's count of named truncated ids is the number ingest returns", ()
     /\(which ones, up to (\d+) of them\)/
   )
   assert.equal(reported, MAX_REPORTED_IDS)
+})
+
+test("the guide's document id limit is the budget a provisioned project's id leaves", () => {
+  // The budget is not a constant of its own: it is Vectorize's vector id limit minus what vecId
+  // wraps a document id in, and the project id is part of that wrapping. So it is measured on an
+  // id the webhook mints — a change to that format moves the number the customer is told.
+  const [ascii] = quoted("the document id byte limit", /An `id` may be \*\*at most (\d+) bytes\*\* of UTF-8/)
+  assert.equal(ascii, maxDocIdBytes(newProjectId()))
+  // The delete paragraph names the same figure; two spellings of one limit are two to keep true.
+  const [again] = quoted("the delete endpoint's note on over-length ids", /over the (\d+)-byte `id` limit/)
+  assert.equal(again, ascii)
 })
 
 test("the guide's delete cap is the one delete refuses on", () => {
