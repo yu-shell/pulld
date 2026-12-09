@@ -17,7 +17,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { onRequestPost } from "../functions/api/search/delete.js"
-import { MAX_CHUNKS_PER_DOC, vecId } from "../functions/api/search/_lib.js"
+import { MAX_CHUNKS_PER_DOC, vecId, maxDocIdBytes } from "../functions/api/search/_lib.js"
+import { refuseOverlongIds } from "./_ingest-env.mjs"
 
 const PROJECT = "prj_test"
 
@@ -45,6 +46,7 @@ function fakeEnv({ authed = true, deleteThrows = false } = {}) {
   const VEC = {
     async deleteByIds(ids) {
       if (deleteThrows) throw new Error("vectorize down")
+      refuseOverlongIds(ids)
       deletedBatches.push(ids)
     },
   }
@@ -181,4 +183,43 @@ test("delete: a Vectorize failure surfaces as 502 rather than a false success", 
 
   assert.equal(res.status, 502)
   assert.equal(await res.json().then((b) => b.error), "delete failed")
+})
+
+// --- document ids too long to be a Vectorize vector id ---
+//
+// ingest refuses an id over maxDocIdBytes, so no such document exists to delete, and the guide
+// promises deleting an id that doesn't exist is a no-op. Sending its chunk ids anyway would put
+// over-length ids into the deleteByIds call that also carries the real deletions (the fake refuses
+// them the way Vectorize does), so the request's valid ids would fail with it.
+
+test("delete: an id too long to have been indexed is a no-op that does not sink the batch", async () => {
+  const { env, deletedBatches } = fakeEnv()
+  const tooLong = "x".repeat(maxDocIdBytes(PROJECT) + 1)
+  const res = await onRequestPost({ request: request(["doc-1", tooLong]), env })
+
+  assert.equal(res.status, 200)
+  // Counted like any other id that does not exist: the receipt names what was asked for.
+  assert.deepEqual(await res.json(), { ok: true, deleted_docs: 2 })
+  assert.deepEqual(deletedBatches.flat(), rangeFor("doc-1"))
+})
+
+test("delete: a request of only over-length ids answers ok without calling Vectorize", async () => {
+  const { env, deletedBatches } = fakeEnv()
+  const res = await onRequestPost({
+    request: request(["y".repeat(maxDocIdBytes(PROJECT) + 1)]),
+    env,
+  })
+
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { ok: true, deleted_docs: 1 })
+  assert.equal(deletedBatches.length, 0)
+})
+
+test("delete: an id exactly at the byte budget is deleted in full", async () => {
+  const { env, deletedBatches } = fakeEnv()
+  const edge = "z".repeat(maxDocIdBytes(PROJECT))
+  const res = await onRequestPost({ request: request([edge]), env })
+
+  assert.equal(res.status, 200)
+  assert.deepEqual(deletedBatches.flat(), rangeFor(edge))
 })

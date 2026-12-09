@@ -12,6 +12,28 @@ export const MAX_CHUNKS_PER_DOC = 20
 // leave orphaned vectors that keep matching queries.
 export const vecId = (projectId, docId, ci) => `${projectId}:${docId}:${ci}`
 
+// Vectorize refuses a vector id longer than 64 bytes
+// (https://developers.cloudflare.com/vectorize/platform/limits/). A document id is only part of
+// one: vecId wraps it in the project id and a chunk index, so the document id's own budget is
+// whatever those leave — 44 bytes for a webhook-provisioned project (`prj_` + 12 hex characters).
+//
+// ingest used to accept document ids up to 200 characters, and nothing between the request and
+// Vectorize knew the real limit. A 45-byte id is an ordinary path slug, and one of them in a batch
+// put an over-length id into the single upsert call that carries the whole request — a call the
+// documented limit says Vectorize refuses — so every document in it failed together as
+// `502 upsert failed`, with nothing naming which id did it. The
+// fakes in test/ never enforced the limit either, which is why no test could show it.
+export const MAX_VECTOR_ID_BYTES = 64
+
+const utf8Bytes = (s) => new TextEncoder().encode(s).length
+
+// The longest document id, in UTF-8 bytes, whose every chunk id fits MAX_VECTOR_ID_BYTES. Measured
+// against the last chunk index, which has the most digits, so chunk 0 fits whenever chunk 19 does.
+export const maxDocIdBytes = (projectId) =>
+  MAX_VECTOR_ID_BYTES - utf8Bytes(vecId(projectId, "", MAX_CHUNKS_PER_DOC - 1))
+
+export const docIdFits = (projectId, docId) => utf8Bytes(docId) <= maxDocIdBytes(projectId)
+
 export function json(data, status = 200, opts = {}) {
   const { cors = true, ...extra } = opts
   const headers = {

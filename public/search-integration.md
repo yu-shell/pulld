@@ -100,6 +100,10 @@ Rules:
   command palette navigates to land where the answer is.
 - `id` is your stable key. **Re-sending the same `id` overwrites** that document — that is how you update it.
   Within one request too: if an `id` appears more than once, the last copy with text is the one indexed.
+  An `id` may be **at most 44 bytes** of UTF-8 — 44 ASCII characters, fewer for other scripts.
+  A request carrying a longer one is refused whole with
+  `400 { "error": "id_too_long", "max_id_bytes", "ids": [...] }` and nothing in it is indexed;
+  use a short slug, or a hash of a long path.
 - `url` is where a result points (the command palette navigates there on select).
 - `content` is the text searched over; `title` becomes the result label.
 - A document with no `id`, or with no text in `title` + `content`, is **skipped** and reported in
@@ -141,7 +145,7 @@ Body:    { "ids": ["refunds", "old-article"] }
 Up to 100 ids per request, counted as sent — a repeated id spends two of them. Repeating an
 `id` within one request still removes one document and is reported once in `deleted_docs`,
 the way ingest counts a repeated `id` as one document. Deleting an id that doesn't exist is a
-harmless no-op.
+harmless no-op — including one over the 44-byte `id` limit, which can never have been indexed.
 
 ## 4. Keep the index in sync
 

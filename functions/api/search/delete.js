@@ -5,7 +5,7 @@
 // ids that don't exist is a harmless no-op, and naming the same id twice in one request is the one
 // document it removes. The `<project>` prefix is the authenticated project, so a caller can only
 // delete its own documents.
-import { json, projectByKey, MAX_CHUNKS_PER_DOC, vecId } from "./_lib.js"
+import { json, projectByKey, MAX_CHUNKS_PER_DOC, vecId, docIdFits } from "./_lib.js"
 
 export const MAX_IDS_PER_REQUEST = 100
 const DELETE_BATCH = 1000 // vector ids per deleteByIds call
@@ -48,11 +48,16 @@ export async function onRequestPost(context) {
     const id = String(raw ?? "").slice(0, 200)
     if (!id || seen.has(id)) continue
     seen.add(id)
+    // An id too long for a Vectorize vector id (see maxDocIdBytes in _lib.js) was never indexed —
+    // ingest refuses it — so deleting it is the documented no-op for an id that does not exist.
+    // Its chunk ids are not sent: they are over the limit too, and one of them in a deleteByIds
+    // call would put the real deletions sharing that call at risk.
+    if (!docIdFits(project.id, id)) continue
     for (let ci = 0; ci < MAX_CHUNKS_PER_DOC; ci++) {
       vectorIds.push(vecId(project.id, id, ci))
     }
   }
-  if (!vectorIds.length) return j({ error: "no valid ids" }, 400)
+  if (!seen.size) return j({ error: "no valid ids" }, 400)
 
   try {
     for (let i = 0; i < vectorIds.length; i += DELETE_BATCH) {
