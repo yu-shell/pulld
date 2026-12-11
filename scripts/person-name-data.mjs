@@ -84,7 +84,18 @@ export function selfOrderOf(locale, json) {
   return surnameFirst.includes(languageOf(locale)) ? "surnameFirst" : "givenFirst"
 }
 
-/** Fetches every locale's person-names data and sorts the locales by the order they self-report. */
+/**
+ * Fetches every locale's person-names data and sorts the locales by the order they self-report.
+ *
+ * A locale lands in `missing` only when upstream has nothing to say for it: the file is absent
+ * (404), or it is there and carries no person-names data. Any other failed fetch — a 429 or 403
+ * from 657 requests at CONCURRENCY in a row, a 5xx — means the locale was never asked, and the run
+ * is refused. It used to be filed under `missing` like an absence, which shrank the set without
+ * saying so: fail every fetch for one surname-first language and `--check` printed "name-input
+ * has, upstream does not: <lang>", so a failed fetch read as upstream dropping that language. The
+ * printed table left it out too, and the only sign was the stderr "no data" count going up. That
+ * is the "could not ask" vs "answered" line selfOrderOf draws, drawn here one level up.
+ */
 export async function fetchNameOrders(fetchImpl = fetch) {
   const locales = await fetchLocales(fetchImpl)
   const surnameFirst = []
@@ -96,10 +107,16 @@ export async function fetchNameOrders(fetchImpl = fetch) {
     for (;;) {
       const locale = queue.shift()
       if (locale === undefined) return
-      const res = await fetchImpl(`${BASE}/${locale}/personNames.json`)
+      const url = `${BASE}/${locale}/personNames.json`
+      const res = await fetchImpl(url)
       if (!res.ok) {
-        missing.push(locale)
-        continue
+        if (res.status === 404) {
+          missing.push(locale)
+          continue
+        }
+        // Stop the other workers from fetching on behalf of a run that is already refused.
+        queue.length = 0
+        throw new Error(`${locale}: HTTP ${res.status} from ${url} — not asked, so not answered`)
       }
       const order = selfOrderOf(locale, await res.json())
       if (order === null) missing.push(locale)
