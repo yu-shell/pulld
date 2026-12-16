@@ -39,14 +39,36 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 /** The `fmt` tokens that are address fields, in the letter this table stores them as. */
 const FIELD_TOKENS = { "%A": "A", "%D": "D", "%C": "C", "%S": "S", "%Z": "Z" }
 
+/** One response's JSON, or a refusal naming the URL when the server did not answer it. */
+async function readOk(res, url) {
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${url} — not asked, so not answered`)
+  return res.json()
+}
+
+/**
+ * Fetches the country list, the ZZ defaults and every listed country's rules.
+ *
+ * A country is left out only when upstream has no file for it (404). Any other failed fetch — a
+ * 429 from 250-odd requests in a row, a 5xx — means the country was never asked, and the run is
+ * refused. It used to be skipped like an absence, which shrank the table without saying so: the
+ * printed table silently lost that country, and `--check` reported it as drift with `upstream:
+ * null`, so a failed fetch read as upstream dropping the country. scripts/person-name-data.mjs
+ * draws the same line for the same reason.
+ *
+ * The country list and ZZ have no "absent" reading at all — every row depends on them — so any
+ * failure there is refused with the URL rather than surfacing later as a TypeError on `.split`.
+ */
 export async function fetchAddressData(fetchImpl = fetch) {
-  const root = await (await fetchImpl(BASE)).json()
-  const codes = root.countries.split("~").filter(Boolean)
-  const zz = await (await fetchImpl(`${BASE}/ZZ`)).json()
+  const root = await readOk(await fetchImpl(BASE), BASE)
+  const codes = String(root?.countries ?? "").split("~").filter(Boolean)
+  if (!codes.length) throw new Error(`no country list in ${BASE}`)
+  const zz = await readOk(await fetchImpl(`${BASE}/ZZ`), `${BASE}/ZZ`)
   const countries = {}
   for (const cc of codes) {
-    const res = await fetchImpl(`${BASE}/${cc}`)
-    if (res.ok) countries[cc] = await res.json()
+    const url = `${BASE}/${cc}`
+    const res = await fetchImpl(url)
+    if (res.status === 404) continue
+    countries[cc] = await readOk(res, url)
   }
   return { zz, countries }
 }
