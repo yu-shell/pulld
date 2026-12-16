@@ -1126,3 +1126,26 @@ test("every icon is decoration, in the row, in the control and in the menu", () 
   assert.equal(wrapper.props["aria-hidden"], "true", "a caller's icon in the menu")
   assert.equal(textOf(api.menuItems()[0]), "WWorkspaces", "and its label is still read")
 })
+
+test("folded levels that share a label still get distinct keys, and the probe's crumbs are keyed", () => {
+  // A storage browser's path repeats folder names. Keyed by label alone, two menu items share a key
+  // and React may drop or duplicate one of them; the probe's crumbs had no key at all.
+  const items = [
+    { label: "Home", href: "/" },
+    { label: "src", href: "/src" },
+    { label: "lib", href: "/src/lib" },
+    { label: "src", href: "/src/lib/src" },
+    { label: "index.ts", href: "/src/lib/src/index.ts" },
+  ]
+  const api = ui({ items })
+  applyLayout(api, { available: 120, gap: 6, separatorWidth: REAL_SEP })
+  api.openMenu()
+  const menuKeys = api.menuItems().map((n) => n.key)
+  assert(menuKeys.length >= 2, "expected at least two folded levels")
+  assert.equal(new Set(menuKeys).size, menuKeys.length, `duplicate menu keys: ${menuKeys}`)
+
+  const probeChildren = [].concat(api.probe().props.children).flat(Infinity).filter(Boolean)
+  const crumbs = probeChildren.slice(0, items.length)
+  assert(crumbs.every((n) => n.key !== null && n.key !== undefined), "a probe crumb has no key")
+  assert.equal(new Set(crumbs.map((n) => n.key)).size, items.length)
+})

@@ -631,9 +631,9 @@ export function BreadcrumbOverflow({
 
   const crumbItem = (
     crumb: BreadcrumbCrumb,
-    options: { index: number; probe: boolean; current: boolean }
+    options: { index: number; probe: boolean; current: boolean; key?: string }
   ) => {
-    const { index, probe, current } = options
+    const { index, probe, current, key } = options
     // The current page, which is a `<span aria-current="page">` and never a link: it is where you
     // already are, so there is nothing to follow, and `aria-current` is the whole convention for
     // saying so. In the row it is also the one crumb allowed to shrink, which is what turns a trail
@@ -648,6 +648,7 @@ export function BreadcrumbOverflow({
           // the crumb somebody can see" answerable from the node — the ancestor-walking version is
           // the mistake official's ellipsis makes from the other side, where an `sr-only` label
           // sits inside an `aria-hidden` element and is read by nothing.
+          key={key}
           aria-hidden={probe ? "true" : undefined}
           aria-current={probe ? undefined : "page"}
           className={cn(
@@ -668,6 +669,7 @@ export function BreadcrumbOverflow({
     const Tag = crumb.href && !probe ? "a" : "span"
     return (
       <Tag
+        key={key}
         {...(probe
           ? { "aria-hidden": "true" as const }
           : {
@@ -831,11 +833,14 @@ export function BreadcrumbOverflow({
             ellipsis, in the order `measure` reads them. An `<li>` rather than a `<div>` because an
             `<ol>` may only contain list items, and an out-of-flow `<li>` is still a valid one. */}
         <li ref={probeRef} aria-hidden="true" style={PROBE_STYLE}>
+          {/* Keyed like the row's crumbs: this is a list, and without keys React cannot tell a
+              renamed level from a replaced one. */}
           {items.map((crumb, index) =>
             crumbItem(crumb, {
               index,
               probe: true,
               current: index === total - 1,
+              key: crumb.id ?? `${crumb.label}-${index}`,
             })
           )}
           {separatorNode()}
@@ -866,7 +871,10 @@ export function BreadcrumbOverflow({
             const Tag = crumb.href ? "a" : "span"
             return (
               <Tag
-                key={crumb.id ?? crumb.label}
+                // The label alone is not unique: a file browser's path repeats folder names
+                // (`src/…/src`), and two menu items sharing a key are an item React may drop or
+                // duplicate. Keyed like the row, by label and position.
+                key={crumb.id ?? `${crumb.label}-${index}`}
                 ref={menuRef(index) as React.RefObject<HTMLAnchorElement | null>}
                 role="menuitem"
                 {...(crumb.href
