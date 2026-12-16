@@ -206,7 +206,16 @@ export const OverflowTooltip = React.forwardRef<HTMLSpanElement, OverflowTooltip
   ) {
     const textRef = React.useRef<HTMLSpanElement>(null)
     const overflowing = useIsOverflowing(textRef, { lines, threshold, deps: [children] })
-    const active = overflowing && !disabled
+
+    // An empty or blank label is "nothing to show" rather than an empty box: a caller computing
+    // the full text from data has one for every row where the data is missing.
+    const candidate = label ?? (typeof children === "string" ? children : undefined)
+    const full = candidate && candidate.trim() !== "" ? candidate : undefined
+
+    // Clipped *and* something to reveal. A clipped cell with nothing to show — mixed content with no
+    // `label`, or a blank one — would otherwise keep a tab stop and a focus ring that open nothing,
+    // which is the tab stop on every cell this component exists to avoid.
+    const active = overflowing && !disabled && full !== undefined
     const [open, setOpen] = React.useState(false)
     const timer = React.useRef<number | null>(null)
     const id = React.useId()
@@ -248,11 +257,6 @@ export const OverflowTooltip = React.forwardRef<HTMLSpanElement, OverflowTooltip
       cancel()
       setOpen(false)
     }
-
-    // An empty or blank label is "nothing to show" rather than an empty box: a caller computing
-    // the full text from data has one for every row where the data is missing.
-    const candidate = label ?? (typeof children === "string" ? children : undefined)
-    const full = candidate && candidate.trim() !== "" ? candidate : undefined
 
     return (
       <span
@@ -314,7 +318,7 @@ export const OverflowTooltip = React.forwardRef<HTMLSpanElement, OverflowTooltip
           {children}
         </span>
 
-        {active && open && full !== undefined ? (
+        {active && open ? (
           <span
             id={id}
             role="tooltip"
@@ -323,7 +327,7 @@ export const OverflowTooltip = React.forwardRef<HTMLSpanElement, OverflowTooltip
             // the component.
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute left-0 z-50 w-max max-w-xs rounded-md border border-border",
+              "pointer-events-none absolute start-0 z-50 w-max max-w-xs rounded-md border border-border",
               "bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md",
               side === "top" ? "bottom-full mb-1" : "top-full mt-1",
               tooltipClassName

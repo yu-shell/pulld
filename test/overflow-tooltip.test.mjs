@@ -459,3 +459,35 @@ test("the hook defaults to the horizontal axis", () => {
   })
   assert.equal(result, false, "a clamped height is not a default-axis overflow")
 })
+
+test("a clipped cell with nothing to reveal takes no tab stop and draws no focus ring", () => {
+  // Mixed content with no `label`, a blank label and an empty one all open nothing, so a tab stop
+  // there is a keyboard user pressing Tab onto a cell that does nothing when they arrive.
+  const highlighted = { type: "mark", props: { children: "Quarterly" } }
+  for (const props of [
+    { children: [highlighted, " report 2026"] },
+    { label: "   " },
+    { label: "", children: "Quarterly report 2026" },
+  ]) {
+    const view = mount(props, { over: 220 })
+    assert.equal(textSpan(view).props.tabIndex, undefined, JSON.stringify(props.label ?? "mixed"))
+    assert.equal(String(textSpan(view).props.className).includes("focus-visible:ring-2"), false)
+  }
+  // The same clipped mixed content, once the full text is spelled out, is reachable again.
+  const labelled = mount(
+    { children: [highlighted, " report 2026"], label: "Quarterly report 2026" },
+    { over: 220 }
+  )
+  assert.equal(textSpan(labelled).props.tabIndex, 0)
+})
+
+test("the tooltip is anchored at the inline start, so an RTL cell opens it inwards", () => {
+  // `left-0` would pin it to the physical left on an RTL page, where the first column sits at the
+  // right edge of the viewport and a tooltip growing rightwards from it runs off the screen.
+  const view = mount({}, { over: 220 })
+  wrapper(view).props.onFocus()
+  view.rerender()
+  const cls = String(tooltip(view).props.className).split(/\s+/)
+  assert(cls.includes("start-0"))
+  assert.equal(cls.includes("left-0"), false)
+})
