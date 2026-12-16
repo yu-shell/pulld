@@ -5,14 +5,34 @@ import { Moon, Sun } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+const STORAGE_KEY = "theme"
+
+/**
+ * The saved choice, or null when there is none worth trusting.
+ *
+ * Only the two values this button writes count. next-themes keeps its choice under the same key and
+ * writes "system" there, and a site moving off it would otherwise read that as "not dark" and force
+ * light on every visitor whose OS is dark. Storage can also throw outright — blocked cookies, a
+ * sandboxed iframe — and a theme button is not a reason for the page to crash.
+ */
+function readStoredTheme(): "dark" | "light" | null {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY)
+    return stored === "dark" || stored === "light" ? stored : null
+  } catch {
+    return null
+  }
+}
+
 export function ThemeToggle({
   className,
+  onClick,
   ...props
 }: React.ComponentPropsWithoutRef<"button">) {
   const [dark, setDark] = React.useState(false)
 
   React.useEffect(() => {
-    const stored = window.localStorage.getItem("theme")
+    const stored = readStoredTheme()
     const isDark = stored
       ? stored === "dark"
       : window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -20,19 +40,29 @@ export function ThemeToggle({
     document.documentElement.classList.toggle("dark", isDark)
   }, [])
 
-  function toggle() {
-    setDark((prev) => {
-      const next = !prev
-      document.documentElement.classList.toggle("dark", next)
-      window.localStorage.setItem("theme", next ? "dark" : "light")
-      return next
-    })
+  // The caller's own onClick runs here rather than being left to the spread below, which would
+  // replace the toggle with it: a button that still looks right and never changes the theme.
+  // `preventDefault` is the way to take the toggle over deliberately.
+  function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
+    onClick?.(event)
+    if (event.defaultPrevented) return
+
+    // Flip what the document shows rather than this component's last guess: something else on the
+    // page may have changed the theme since, and a click should never be a press that does nothing.
+    const next = !document.documentElement.classList.contains("dark")
+    document.documentElement.classList.toggle("dark", next)
+    setDark(next)
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next ? "dark" : "light")
+    } catch {
+      // Ignore write failures; the theme still changes, it just is not remembered.
+    }
   }
 
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={handleClick}
       aria-label="Toggle theme"
       aria-pressed={dark}
       className={cn(
