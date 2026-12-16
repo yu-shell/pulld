@@ -3,6 +3,27 @@
 Notable changes to pulld components. Updates apply to new installs; the shadcn CLI
 copies code into your project, so existing installs are never changed automatically.
 
+## 2026-12-16 — quality sweep
+
+- fix(theme-toggle): props were spread after the component's own `onClick`, so an `onClick` passed
+  for analytics or a toast replaced the theme switch outright. The caller's handler now runs first
+  and `preventDefault` takes the toggle over. A click also flips what the document shows rather
+  than the component's last state, a stored value other than `dark`/`light` (next-themes' `system`
+  under the same key) falls back to the OS instead of forcing light, and storage that throws no
+  longer crashes the mount.
+
+- fix(overflow-tooltip): a clipped cell with nothing to reveal — mixed content without `label`, or
+  a blank label — kept a tab stop and a focus ring that opened nothing. The tab stop now needs
+  something to show. The tooltip is anchored at the inline start, so an RTL cell opens it inwards.
+
+- fix(transfer-list): on an RTL page the side-by-side move arrows pointed back at the list the rows
+  came from. They mirror there (and only side by side); the filter box's icon and padding are
+  logical. LTR is unchanged.
+
+- fix(breadcrumb-overflow): folded levels that share a label (`src/lib/src`) shared a React key in
+  the menu; they are keyed by label and position like the row, and the measuring copy's crumbs are
+  keyed too.
+
 ## 2026-12-06 — quality sweep
 
 - fix(number-range-input): a `value` or `defaultValue` handed to a `decimalSeparator=","` field was
