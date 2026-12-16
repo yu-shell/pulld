@@ -977,3 +977,28 @@ test("Enter moves a selection of one, which is not the row under the cursor", ()
   assert.deepEqual(labelsOf(tree, "chosen"), ["Alpha"])
   assert.deepEqual(labelsOf(tree, "available"), ["Bravo", "Charlie"])
 })
+
+test("side by side on an RTL page the move arrows mirror, and only side by side", () => {
+  // The row is a flex row, so on an RTL page Available sits on the right and the chosen side on the
+  // left: an unmirrored "move to Chosen" chevron points back at the list the rows came from.
+  // Mirroring has to wait for `sm:` — while stacked the chevrons are turned to point down and up,
+  // and a horizontal flip applied before the turn would point "down" back up.
+  const { tree } = mount()
+  for (const button of buttons(tree).all) {
+    const cls = String(button.props.children.props.className).split(/\s+/)
+    assert(cls.includes("sm:rtl:-scale-x-100"), "the arrow does not mirror on an RTL row")
+    assert.equal(cls.includes("rtl:-scale-x-100"), false, "mirrored while stacked too")
+    assert(cls.includes("rotate-90") && cls.includes("sm:rotate-0"))
+  }
+})
+
+test("the filter box's icon and padding follow the writing direction", () => {
+  const { tree } = mount()
+  const input = String(searchBox(tree, "available").props.className).split(/\s+/)
+  assert(input.includes("ps-7") && input.includes("pe-2"))
+  assert.equal(input.includes("pl-7"), false)
+  const glass = walk(tree).find((n) => n.props?.["data-icon"] === "search")
+  const glassCls = String(glass?.props.className).split(/\s+/)
+  assert(glassCls.includes("start-2"))
+  assert.equal(glassCls.includes("left-2"), false)
+})

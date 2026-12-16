@@ -628,8 +628,11 @@ export function TransferList({
         )}
       >
         {/* Stacked on a narrow screen the destination is below or above, not beside: the icons turn
-            with the layout so they keep pointing at it. Decorative either way — the name is the name. */}
-        <Icon aria-hidden="true" className="size-4 rotate-90 sm:rotate-0" />
+            with the layout so they keep pointing at it. Side by side on an RTL page the row runs the
+            other way — Available on the right, the chosen side on the left — so the arrows mirror
+            there, and only there: mirrored while stacked, the turned chevron would point back up.
+            Decorative either way — the name is the name. */}
+        <Icon aria-hidden="true" className="size-4 rotate-90 sm:rotate-0 sm:rtl:-scale-x-100" />
       </button>
     )
   }
@@ -659,7 +662,7 @@ export function TransferList({
           <div className="relative mb-1">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="text"
@@ -672,7 +675,9 @@ export function TransferList({
               aria-label={labels.search(sideName)}
               aria-controls={listId}
               className={cn(
-                "h-8 w-full rounded-md border border-input bg-background pl-7 pr-2 text-sm",
+                // Logical, like the icon above: on an RTL page the text starts at the right and the icon
+                // sits at the start of the field rather than after the end of what was typed.
+                "h-8 w-full rounded-md border border-input bg-background ps-7 pe-2 text-sm",
                 "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 "disabled:cursor-not-allowed disabled:opacity-50"
               )}
