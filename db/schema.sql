@@ -88,15 +88,22 @@ CREATE TABLE IF NOT EXISTS search_projects (
   ls_subscription TEXT,           -- Polar subscription/order id (best-effort, for lifecycle)
   plan TEXT DEFAULT 'free',
   q_limit INTEGER DEFAULT 1000,   -- queries per month
-  doc_limit INTEGER DEFAULT 200,  -- indexed docs
+  -- Documents SENT to ingest per month, re-indexes included — a cap on the monthly flow that
+  -- search_usage.docs meters, not on how many documents the index may hold. Nothing records which
+  -- ids a project already stores, so re-sending an unchanged document is charged again
+  -- (test/ingest-count.test.mjs pins this, and ingest.js refuses a request that would cross it).
+  doc_limit INTEGER DEFAULT 200,
   created TEXT,
   active INTEGER DEFAULT 1
 );
+-- Monthly usage meters, one row per project per month, created on the project's first query or
+-- ingest of that month (bumpUsage in functions/api/search/_lib.js) — so a project with no row
+-- this month has used nothing yet, not churned.
 CREATE TABLE IF NOT EXISTS search_usage (
   project TEXT,
-  month TEXT,                     -- YYYY-MM
-  queries INTEGER DEFAULT 0,
-  docs INTEGER DEFAULT 0,
+  month TEXT,                     -- YYYY-MM (UTC): the quotas reset at the start of a UTC month
+  queries INTEGER DEFAULT 0,      -- non-empty queries this month, checked against q_limit
+  docs INTEGER DEFAULT 0,         -- documents sent to ingest this month, checked against doc_limit
   PRIMARY KEY (project, month)
 );
 
