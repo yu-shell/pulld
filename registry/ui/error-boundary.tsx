@@ -137,6 +137,13 @@ interface ErrorBoundaryState {
   error: Error | null
   /** The `resetKeys` the last render was given, so a change can be noticed without prevProps. */
   keys: readonly unknown[]
+  /**
+   * How many times the error has been cleared, by either route. An error that comes back after a
+   * clear is a new failure even when it is the same object, and this is how `componentDidCatch`
+   * tells — the clear itself may never commit, because a retry whose children throw again in the
+   * same render goes straight from one fallback to the next.
+   */
+  clears: number
 }
 
 /**
@@ -177,11 +184,13 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   private childrenCommitted = false
 
   /**
-   * The raw value `onError` has already been called for, boxed so that a thrown `null` or
-   * `undefined` is still distinguishable from "nothing reported yet". Cleared on reset, so the
-   * same error thrown again after a retry is a second report rather than a silent one.
+   * The raw value `onError` has already been called for, and at which clear, boxed so that a thrown
+   * `null` or `undefined` is still distinguishable from "nothing reported yet". Keyed on the clear
+   * count so the same error thrown again after a retry is a second report rather than a silent one
+   * — including the retry that throws before its children ever reach the screen, which is the usual
+   * way a retry fails and the one a reset-on-commit would never see.
    */
-  private reportedFor: { value: unknown } | null = null
+  private reportedFor: { value: unknown; clears: number } | null = null
 
   /** Set by `reset()` so the `onReset` that follows can say it was a person and not the keys. */
   private pendingReason: ErrorBoundaryResetReason | null = null
@@ -196,7 +205,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   constructor(props: ErrorBoundaryProps) {
     super(props)
-    this.state = { error: null, keys: props.resetKeys ?? NO_KEYS }
+    this.state = { error: null, keys: props.resetKeys ?? NO_KEYS, clears: 0 }
     this.contextValue = { error: null, reset: this.reset }
   }
 
@@ -222,7 +231,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     const keys = props.resetKeys ?? NO_KEYS
     if (sameKeys(keys, state.keys)) return null
     if (state.error === null) return { keys }
-    return { error: null, keys }
+    return { error: null, keys, clears: state.clears + 1 }
   }
 
   componentDidMount(): void {
@@ -232,8 +241,18 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     // React hands over the value as it was thrown; `state.error` is the normalised one the fallback
     // is about to be given, and the two are the same object whenever an actual Error was thrown.
-    if (this.reportedFor !== null && Object.is(this.reportedFor.value, error)) return
-    this.reportedFor = { value: error }
+    // A catch means any reset that was pending did not get the children back on screen, so its
+    // reason must not be left for whichever reset succeeds next.
+    this.pendingReason = null
+    const { clears } = this.state
+    if (
+      this.reportedFor !== null &&
+      this.reportedFor.clears === clears &&
+      Object.is(this.reportedFor.value, error)
+    ) {
+      return
+    }
+    this.reportedFor = { value: error, clears }
     this.props.onError?.(this.state.error ?? toError(error), {
       componentStack: info.componentStack ?? null,
     })
@@ -243,7 +262,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (this.state.error !== null) return
     this.childrenCommitted = true
     if (prevState.error === null) return
-    this.reportedFor = null
     const reason = this.pendingReason ?? "keys"
     this.pendingReason = null
     this.props.onReset?.({ reason, error: prevState.error })
@@ -257,7 +275,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   reset = (): void => {
     if (this.state.error === null) return
     this.pendingReason = "manual"
-    this.setState({ error: null, keys: this.props.resetKeys ?? NO_KEYS })
+    this.setState((state) => ({
+      error: null,
+      keys: this.props.resetKeys ?? NO_KEYS,
+      clears: state.clears + 1,
+    }))
   }
 
   render(): React.ReactNode {

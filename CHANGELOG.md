@@ -3,6 +3,15 @@
 Notable changes to pulld components. Updates apply to new installs; the shadcn CLI
 copies code into your project, so existing installs are never changed automatically.
 
+## 2026-12-20 — quality sweep
+
+- fix(error-boundary): a retry that failed straight away — the children throwing again in the very
+  render the reset asked for, which is how a retry usually fails — went unreported when it threw the
+  same object as before (`use()` on a cached rejected promise, a store holding the error), and a
+  failed "Try again" left its `"manual"` reason behind for the next reset made by `resetKeys`. Each
+  clear is now counted, so a repeat after any clear is a new report, and a catch drops a pending
+  reason.
+
 ## 2026-12-16 — quality sweep
 
 - fix(theme-toggle): props were spread after the component's own `onClick`, so an `onClick` passed

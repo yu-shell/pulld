@@ -137,6 +137,23 @@ function drive(Class, initialProps, { throwsOnMount = NOTHING_THROWN } = {}) {
       drain()
       return result
     },
+    /**
+     * Runs something that calls `setState` — a retry — whose re-render throws before it commits.
+     * React never commits the cleared state in between, so the lifecycle sees the fallback that was
+     * showing as `prevState` and the new error as the current one.
+     */
+    actAndThrow(fn, value, info = STACK) {
+      const prevProps = props
+      const prevState = state
+      fn()
+      const patches = queue
+      queue = []
+      for (const patch of patches) {
+        state = { ...state, ...(typeof patch === "function" ? patch(state, props) : patch) }
+      }
+      renderPass()
+      raise(value, info, prevProps, prevState)
+    },
     /** Re-render with new props, the way a parent re-rendering would. */
     update(next) {
       const prevProps = props
@@ -416,6 +433,44 @@ test("reports again when the same error comes back after a retry", () => {
   boundary.act(() => boundary.instance.reset())
   boundary.throwFromChild(error)
   assert.equal(seen.length, 2)
+})
+
+test("reports again when a retry throws the same error before the children ever commit", () => {
+  // The common way a retry fails: whatever threw has not changed, so the children throw again in
+  // the very render the reset asked for — and a cached rejection (`use()` on the same promise, a
+  // store holding the error) throws the identical object.
+  const seen = []
+  const boundary = drive(ErrorBoundary, { children, onError: (e) => seen.push(e) })
+  const error = new Error("boom")
+  boundary.throwFromChild(error)
+  boundary.actAndThrow(() => boundary.instance.reset(), error)
+  assert.equal(seen.length, 2)
+})
+
+test("a retry by keys that throws the same error before committing is reported too", () => {
+  const seen = []
+  const boundary = drive(ErrorBoundary, {
+    children,
+    resetKeys: [1],
+    onError: (e) => seen.push(e),
+  })
+  const error = new Error("boom")
+  boundary.throwFromChild(error)
+  boundary.updateAndThrow({ children, resetKeys: [2], onError: (e) => seen.push(e) }, error)
+  assert.equal(seen.length, 2)
+})
+
+test("a retry that failed does not leave its reason behind for the next reset", () => {
+  const onReset = []
+  const props = (keys) => ({ children, resetKeys: keys, onReset: (d) => onReset.push(d) })
+  const boundary = drive(ErrorBoundary, props([1]))
+  boundary.throwFromChild(new Error("boom"))
+  boundary.actAndThrow(() => boundary.instance.reset(), new Error("boom again"))
+  assert.deepEqual(onReset, [], "the failed retry never reached the children")
+
+  boundary.update(props([2]))
+  assert.equal(onReset.length, 1)
+  assert.equal(onReset[0].reason, "keys")
 })
 
 test("passes null rather than undefined when React gave no component stack", () => {
