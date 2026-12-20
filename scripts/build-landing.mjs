@@ -1703,6 +1703,26 @@ const PREVIEWS = {
     // each (67px) plus 6px of padding and 2px of border, and nothing in here carries a pixel width.
     return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink);white-space:nowrap">taro@gm<span style="text-decoration:underline wavy var(--muted)">ia</span>l.com</span></span><span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">did you mean</span><span style="display:flex;justify-content:center;width:100%;box-sizing:border-box"><span style="font:7px ui-monospace,monospace;line-height:1;white-space:nowrap;padding:2px 4px;border:1px solid var(--line);border-radius:3px;background:var(--surface)"><span style="color:var(--ink)">taro@</span><span style="color:var(--accent);font-weight:600">gmail.com</span></span></span></div>`
   })(),
+  "username-input": (() => {
+    // The two verdicts that make the component: a handle with the @ prefix inside the box and "available"
+    // under it, then a look-alike refused by the name of its alphabet. The @ reads as "handle" from a
+    // thumbnail's distance; the second line is the part a regex field never says.
+    //
+    // Widths are 100% for the reason ip-input gives: the content box is 82px. The longest line is
+    // "а is Cyrillic" at 6px monospace, 13 characters of about 3.6px each (47px), and nothing in here
+    // carries a pixel width.
+    const line = (mark, color, text) =>
+      `<span style="display:flex;align-items:center;gap:3px;font:6px ui-monospace,monospace;line-height:1;white-space:nowrap;color:${color}"><span style="font-weight:700">${mark}</span><span style="color:var(--muted)">${text}</span></span>`
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;box-sizing:border-box"><span style="display:flex;align-items:center;gap:1px;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--muted)">@</span><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink)">taro</span></span>${line(
+      "✓",
+      "var(--accent)",
+      "available"
+    )}<span style="height:1px;background:var(--line)"></span><span style="display:flex;align-items:center;gap:1px;width:100%;box-sizing:border-box;height:14px;padding:0 3px;border:1px solid var(--line);border-radius:3px;background:var(--surface)"><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--muted)">@</span><span style="font:8px ui-monospace,monospace;line-height:1;color:var(--ink)"><span style="text-decoration:underline wavy var(--muted)">а</span>dmin</span></span>${line(
+      "✕",
+      "var(--ink)",
+      "а is Cyrillic"
+    )}</div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
