@@ -346,9 +346,26 @@ export function RepeatableFields<T>({
    */
   const [keys, setKeys] = React.useState<readonly string[]>(() => rows.map(() => mint()))
   const seenRows = React.useRef(rows)
+
+  /**
+   * Rows made by `update`, each mapped to the row it replaced.
+   *
+   * Editing a field replaces that row's object — rows are values — and keys follow identity, so
+   * without this the edited row is a stranger to `alignRowKeys` and gets a fresh key on every
+   * keystroke: React unmounts the row's inputs and mounts new ones, and the field being typed in
+   * loses focus after the first character. Read through once, at the next reconcile, then emptied.
+   * Only the object `update` produced is recognised; a caller that rebuilds it on the way back has
+   * made a new row, and that is the same limit `alignRowKeys` already documents.
+   */
+  const replaced = React.useRef(new Map<T, T>())
+
   let rowKeys = keys
   if (seenRows.current !== rows) {
-    rowKeys = alignRowKeys(rows, seenRows.current, keys, mint)
+    const asSeen = replaced.current.size
+      ? rows.map((row) => (replaced.current.has(row) ? (replaced.current.get(row) as T) : row))
+      : rows
+    replaced.current.clear()
+    rowKeys = alignRowKeys(asSeen, seenRows.current, keys, mint)
     seenRows.current = rows
     if (rowKeys !== keys) setKeys(rowKeys)
   }
@@ -425,6 +442,10 @@ export function RepeatableFields<T>({
   }
 
   function update(index: number, row: T) {
+    // Followed back to the row this one first replaced, so several keystrokes between two
+    // reconciles still lead to a row the last reconcile saw.
+    const previous = rows[index]
+    replaced.current.set(row, replaced.current.has(previous) ? (replaced.current.get(previous) as T) : previous)
     const next = rows.map((current, i) => (i === index ? row : current))
     commit(next, { type: "update", index })
   }

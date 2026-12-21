@@ -621,3 +621,65 @@ test("no floor notice is shown while the set is above its floor", () => {
     "the notice belongs to the floor, not to every set that has one"
   )
 })
+
+// A row's key is what React uses to decide which DOM nodes the row keeps. Editing a field replaces
+// the row object (rows are immutable values), and keys are matched by identity — so before this was
+// covered, every keystroke gave the edited row a fresh key: React unmounted its inputs and mounted
+// new ones, and the field being typed in lost focus after the first character.
+test("typing in a row keeps its key, so the field being typed in is not remounted", () => {
+  const keys = (tree) => groups(tree).map((node) => node.key)
+
+  const uncontrolled = mount({ defaultValue: rows("A", "B") })
+  const before = keys(uncontrolled.tree)
+  walk(uncontrolled.tree).find((node) => node.type === "input").props.onChange("A1")
+  uncontrolled.rerender()
+  assert.deepEqual(keys(uncontrolled.tree), before)
+  assert.equal(walk(uncontrolled.tree).find((node) => node.type === "input").props.value, "A1")
+
+  let value = rows("A", "B")
+  const props = () => ({
+    newRow: () => ({ value: "" }),
+    children: renderRow,
+    noun: "variable",
+    value,
+    onChange: (next) => (value = next),
+  })
+  const controlled = render(RepeatableFields, props())
+  const first = keys(controlled.tree)
+  for (const typed of ["A1", "A12", "A123"]) {
+    walk(controlled.tree).find((node) => node.type === "input").props.onChange(typed)
+    controlled.update(props())
+    assert.deepEqual(keys(controlled.tree), first, typed)
+  }
+
+  // Rows that are plain strings rather than objects are matched the same way.
+  let names = ["a", "b"]
+  const stringProps = () => ({
+    newRow: () => "",
+    children: ({ row, update }) => ({ type: "input", props: { value: row, onChange: update } }),
+    value: names,
+    onChange: (next) => (names = next),
+  })
+  const strings = render(RepeatableFields, stringProps())
+  const stringKeys = keys(strings.tree)
+  walk(strings.tree).find((node) => node.type === "input").props.onChange("ab")
+  strings.update(stringProps())
+  assert.deepEqual(keys(strings.tree), stringKeys)
+})
+
+test("a row that came back as a different object than the update made is a new row", () => {
+  // The caller is free to rebuild what it is handed; this only follows the object `update` made.
+  let value = rows("A", "B")
+  const props = () => ({
+    newRow: () => ({ value: "" }),
+    children: renderRow,
+    value,
+    onChange: (next) => (value = next.map((row) => ({ ...row }))),
+  })
+  const set = render(RepeatableFields, props())
+  const before = groups(set.tree).map((node) => node.key)
+  walk(set.tree).find((node) => node.type === "input").props.onChange("A1")
+  set.update(props())
+  const after = groups(set.tree).map((node) => node.key)
+  assert.notEqual(after[0], before[0])
+})
