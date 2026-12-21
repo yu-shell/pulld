@@ -67,6 +67,32 @@ const isClassNameValue = (node) => {
 }
 
 /**
+ * Whether this literal names a module: `from "react"`, a side-effect `import "x"`, `export … from`,
+ * `import x = require("x")`, or a dynamic `import("x")`.
+ *
+ * Renaming the module a file loads is not a behaviour change, it is a file that cannot load. The
+ * harness (test/_react-harness.mjs) throws on any specifier it has no stub for, so every test that
+ * loads the component fails before an assertion runs, and the mutant is killed whatever the suite
+ * says — the guaranteed kill is the mirror image of the type-only literal's guaranteed survival.
+ * `react` and `lucide-react` are both pinnable-shaped, so every component offered one or two of
+ * these: 222 across the 154 sources on the day this was added, half of code-block's two mutants,
+ * and each one a full suite run that measured nothing.
+ *
+ * Asked of the parent alone: the specifier is the only string literal any of these four holds as a
+ * direct child (import attributes and `import()`'s options sit one node further down), so a
+ * literal found here is the module's name.
+ */
+const isModuleSpecifier = (node) => {
+  const parent = node.parent
+  return (
+    ts.isImportDeclaration(parent) ||
+    ts.isExportDeclaration(parent) ||
+    ts.isExternalModuleReference(parent) ||
+    (ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword)
+  )
+}
+
+/**
  * Every (start, end, replacement) this file offers, in source order.
  *
  * Taken from the parsed tree rather than from the scanner, which is the second attempt and the
@@ -125,7 +151,10 @@ export function mutationsFor(source, fileName = "input.tsx") {
       // Not a class name either. `className="truncate"` is a styling decision, a test that pinned
       // it would be asserting the stylesheet, and `cn` concatenates whatever it is handed — so these
       // survive by design and only crowd out the survivors that mean something.
-      !isClassNameValue(node)
+      !isClassNameValue(node) &&
+      // Nor the name of a module, which errs the other way: it is killed by the loader, never by
+      // a test, so it inflates the killed count with a kill no assertion earned.
+      !isModuleSpecifier(node)
     ) {
       add(node.getStart(sourceFile) + 1, node.getEnd() - 1, node.text, "mutated", "string")
     }
