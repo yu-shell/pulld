@@ -1723,6 +1723,29 @@ const PREVIEWS = {
       "а is Cyrillic"
     )}</div>`
   })(),
+  "key-value-editor": (() => {
+    // Three rows of name and value, which is what makes it read as an env/headers screen from a
+    // thumbnail's distance: a secret masked by default, a plain value in clear, and the same name
+    // again outlined in the accent colour with the verdict under it — the check that two inputs in
+    // a row never make.
+    //
+    // Widths are 100% for the reason ip-input gives: the content box is 82px. The cells share it
+    // 5:4 after two 2px gaps, so the name cell is about 44px; "API_KEY" at 6px monospace is 7
+    // characters of about 3.6px (25px) plus 4px of padding and 2px of border, and nothing in here
+    // carries a pixel width.
+    const cell = (text, flex, border) =>
+      `<span style="flex:${flex} 1 0;min-width:0;display:flex;align-items:center;height:12px;padding:0 2px;box-sizing:border-box;border:1px solid ${border};border-radius:2px;background:var(--surface);font:6px ui-monospace,monospace;line-height:1;white-space:nowrap;overflow:hidden;color:var(--ink)">${text}</span>`
+    const row = (name, value, border = "var(--line)") =>
+      `<span style="display:flex;gap:2px;width:100%;box-sizing:border-box">${cell(name, 5, border)}${cell(value, 4, "var(--line)")}</span>`
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;box-sizing:border-box">${row(
+      "API_KEY",
+      "••••••"
+    )}${row("PORT", "3000")}${row(
+      "PORT",
+      "8080",
+      "var(--accent)"
+    )}<span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">set twice</span></div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
