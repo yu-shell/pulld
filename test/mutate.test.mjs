@@ -128,6 +128,42 @@ test("class names are not offered but roles and keys are", () => {
   ])
 })
 
+test("the name of a module is not offered, in any of the places a module is named", () => {
+  // Renaming what a file imports makes a file that cannot load: the harness throws on a specifier
+  // it has no stub for, every test fails before asserting anything, and the mutant reads as killed
+  // whatever the suite checks. `react` and `lucide-react` fit the pinnable shape, so every
+  // component used to carry one or two of these free kills.
+  const source = [
+    'import * as React from "react"',
+    'import { Check } from "lucide-react"',
+    'import "side-effect"',
+    'export { useThing } from "react"',
+    'export * from "lucide-react"',
+    'import legacy = require("legacy")',
+    'const lazy = import("react")',
+  ].join("\n")
+
+  assert.deepEqual(mutationsFor(source), [])
+})
+
+test("the same word as a value is still offered when it is not naming a module", () => {
+  // The exclusion is about the position, not the word: a guard that matched on the text would
+  // also hide a real constant that happens to read like a package name.
+  assert.deepEqual(summarise('import * as React from "react"\nconst lib = "react"'), [
+    "string react -> mutated",
+  ])
+  // Only `import(…)` names a module. Every other call's string argument is behaviour — a mode set,
+  // an attribute read — and losing those to the guard would hide exactly the constants a test
+  // should be pinning. `import()`'s options object is a value too.
+  assert.deepEqual(summarise('setMode("password")\nnode.getAttribute("role")'), [
+    "string password -> mutated",
+    "string role -> mutated",
+  ])
+  assert.deepEqual(summarise('const m = import("react", { with: { type: "json" } })'), [
+    "string json -> mutated",
+  ])
+})
+
 test("a string mutation replaces the contents and leaves the quotes alone", () => {
   // The offsets step inside the quotes. Off by one either way and the mutant is written over a
   // quote, which is a syntax error rather than a behaviour change — and a file that will not parse
