@@ -1746,6 +1746,26 @@ const PREVIEWS = {
       "var(--accent)"
     )}<span style="font:6px ui-monospace,monospace;line-height:1;color:var(--muted);text-align:center;white-space:nowrap">set twice</span></div>`
   })(),
+  "install-command": (() => {
+    // The four manager names as a tab strip with one underlined, over the command already translated
+    // for it — "pnpm add -D" rather than "npm install -D" is the thing a thumbnail can say about this
+    // component that it cannot say about code-block.
+    //
+    // Widths are 100% for the reason ip-input gives: the content box is 82px. The tab strip is the
+    // widest line: 14 characters at 6px monospace (about 3.6px each, 50px) plus 1.5px of padding on
+    // each side of four tabs (12px) and three 2px gaps (6px), 68px in all. The command line is
+    // "pnpm add -D zod" at 6.5px, 15 characters of about 3.9px (59px) plus 6px of padding and 2px of
+    // border. Nothing in here carries a pixel width.
+    const tab = (name, on) =>
+      `<span style="padding:0 1.5px 2px;font:6px ui-monospace,monospace;line-height:1;white-space:nowrap;border-bottom:1px solid ${on ? "var(--accent)" : "transparent"};color:${on ? "var(--ink)" : "var(--muted)"}">${name}</span>`
+    return `<div style="display:flex;flex-direction:column;align-items:stretch;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:3px;background:var(--surface);overflow:hidden"><span style="display:flex;gap:2px;padding:3px 2px 0;border-bottom:1px solid var(--line)">${tab(
+      "npm",
+      false
+    )}${tab("pnpm", true)}${tab("yarn", false)}${tab(
+      "bun",
+      false
+    )}</span><span style="display:flex;align-items:center;padding:5px 3px;font:6.5px ui-monospace,monospace;line-height:1;white-space:nowrap;color:var(--ink)">pnpm add -D zod</span></div>`
+  })(),
 }
 // A component with no PREVIEWS entry still gets a card; it gets the generic box. That fallback is
 // what makes the omission invisible, so the two strings it is built from are shared with
